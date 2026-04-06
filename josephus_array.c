@@ -2,13 +2,16 @@
 #include <stdlib.h>
 
 /**
- * 使用数组实现解决约瑟夫环问题
- * @param n 人数
- * @param m 初始报数值
- * @param passwords 每个人的密码数组
- * @param result 存储出圈顺序的数组
+ * 基础顺序表实现 - 真正的物理删除
+ * 与优化版的区别：每次移除元素后，将后面的元素整体前移
+ * 时间复杂度：O(n³) - 外层循环O(n) * 查找O(n) * 删除后移动O(n)
+ *
+ * @param n: 总人数
+ * @param m: 报数上限
+ * @param passwords: 每个人的密码数组
+ * @param result: 存储出列顺序的数组
  */
-void solve_josephus_array(int n, int m, int passwords[], int result[]) {
+void solve_josephus_array_basic(int n, int m, int passwords[], int result[]) {
     if (n <= 0 || m <= 0) {
         return;
     }
@@ -20,57 +23,67 @@ void solve_josephus_array(int n, int m, int passwords[], int result[]) {
         }
     }
 
-    // 创建标记数组，记录每个人是否还在圈内
-    char* active = (char*)calloc(n, sizeof(char));
-    if (!active) {
+    // 创建动态数组存储人员信息 [id, password]
+    int *people_ids = (int*)malloc(n * sizeof(int));
+    int *people_pwds = (int*)malloc(n * sizeof(int));
+
+    if (!people_ids || !people_pwds) {
+        if (people_ids) free(people_ids);
+        if (people_pwds) free(people_pwds);
         return;
     }
 
-    // 初始化：所有人开始都在圈内
+    // 初始化数组：id从1到n
     for (int i = 0; i < n; i++) {
-        active[i] = 1;
+        people_ids[i] = i + 1;      // 人员ID
+        people_pwds[i] = passwords[i]; // 对应密码
     }
 
-    int count = 0;       // 已出圈的人数
-    int current_pos = 0; // 当前位置
+    int current_size = n;  // 当前数组中剩余人数
+    int current_pos = 0;   // 当前位置（0-indexed）
+    int count = 0;         // 已出列人数
 
-    // 循环直到所有人都出圈
+    // 直到所有人都出列
     while (count < n) {
-        // 计算需要跳过的有效人数（取模优化）
-        int remaining = n - count;
-        int effective_steps = (m - 1) % remaining;
+        // 计算需要移动的步数（使用取模优化）
+        int steps = (m - 1) % current_size;
 
-        // 跳过effective_steps个在圈内的人
-        // 这里是关键：我们需要真正遍历并跳过inactive的人
-        int skipped = 0;
-        while (skipped < effective_steps) {
-            current_pos = (current_pos + 1) % n;
-            // 必须检查当前是否active，如果是inactive则不算作一次skip
-            if (active[current_pos]) {
-                skipped++;  // 只有active的人才算作一次跳过
-            }
+        // 移动到要移除的人的位置
+        current_pos = (current_pos + steps) % current_size;
+
+        // 记录出列的人
+        result[count++] = people_ids[current_pos];
+        m = people_pwds[current_pos];  // 更新m为出列人的密码
+
+        // 物理删除：将当前位置后面的所有元素前移一位
+        for (int i = current_pos; i < current_size - 1; i++) {
+            people_ids[i] = people_ids[i + 1];
+            people_pwds[i] = people_pwds[i + 1];
         }
 
-        // 找到下一个在圈内的人（即要移除的人）
-        while (!active[current_pos]) {
-            current_pos = (current_pos + 1) % n;
-        }
+        // 减少数组大小
+        current_size--;
 
-        // 记录出圈的人
-        result[count++] = current_pos + 1;  // ID从1开始
-        active[current_pos] = 0;            // 标记为不在圈内
-        m = passwords[current_pos];         // 更新m值为出圈人的密码
-
-        // 移动到下一个人继续计数
-        if (count < n) {
-            current_pos = (current_pos + 1) % n;
-            // 找到下一个active的人
-            while (!active[current_pos]) {
-                current_pos = (current_pos + 1) % n;
-            }
+        // 更新当前位置
+        // 如果删除的是最后一个元素，则当前位置变为0
+        // 否则当前位置保持不变（因为后面元素前移了一位）
+        if (current_pos >= current_size) {
+            current_pos = 0;
         }
+        // 如果删除的不是最后一个元素，current_pos自然指向下一个元素
     }
 
     // 释放内存
-    free(active);
+    free(people_ids);
+    free(people_pwds);
+}
+
+/**
+ * 辅助函数：打印数组内容（调试用）
+ */
+void print_array(int arr[], int size) {
+    for (int i = 0; i < size; i++) {
+        printf("%d ", arr[i]);
+    }
+    printf("\n");
 }

@@ -16,9 +16,9 @@ int main() {
     }
 
     // 定义等步长梯度规模
-    int start = 100000;      // 起始值
-    int step = 500000;       // 步长
-    int end = 2000000;      // 上限值
+    int start = 1000;      // 起始值
+    int step = 5000;       // 步长
+    int end = 100000;      // 上限值
     int repeat_per_n = 1;  // ★ 新增：每个 N 生成的测试组数
 
     // 初始化随机数种子
@@ -33,14 +33,14 @@ int main() {
             // 将标签移到这里：确保每一组数据前都有这个标识
             fprintf(fp, "#GRADIENT_TEST\n");
 
-            // 随机生成初始m值（1到100000之间）
-            int m = (rand() % 99999) + 1;
+            // 随机生成初始m值（1到50之间）
+            int m = (rand() % 50) + 1;
 
             fprintf(fp, "N=%d M=%d\n", current_n, m);
 
-            // 生成n个随机密码（1到100之间）
+            // 生成n个随机密码（1到50之间）
             for (int j = 0; j < current_n; j++) {
-                int password = (rand() % 100) + 1;
+                int password = (rand() % 50) + 1;
                 fprintf(fp, "%d", password);
                 if (j < current_n - 1) {
                     fprintf(fp, " ");

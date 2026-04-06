@@ -125,7 +125,9 @@ void solve_josephus_list(int n, int m, int passwords[], int result[]) {
     // 循环直到所有人都出圈
     while (count < n && head != NULL) {
         // 计算实际需要移动的步数，避免当m很大时的无谓循环
-        int remaining = count_remaining_nodes(head);
+        // O(1) 的极速获取，彻底消灭 O(N) 的链表遍历！
+        int remaining = n - count;
+
         if (remaining <= 0) break;
 
         int steps = (m - 1) % remaining;  // 取模优化
