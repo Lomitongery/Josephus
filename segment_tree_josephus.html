@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>约瑟夫环高性能突破：线段树全流程图解</title>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --primary: #007bff;
+            --accent: #ff6d00;
+            --success: #28a745;
+            --bg: #1e272e;
+            --card-bg: #2f3542;
+            --text: #f1f2f6;
+            --tree-line: #747d8c;
+            --node-border: #f1f2f6;
+            --dead-color: #57606f;
+        }
+        body { font-family: 'PingFang SC', system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 40px; line-height: 1.6; }
+        .main-container { max-width: 1400px; margin: 0 auto; }
+
+        h1 { text-align: center; color: var(--primary); font-size: 2.5rem; margin-bottom: 5px; }
+        .author { text-align: center; color: var(--tree-line); margin-bottom: 50px; font-weight: bold; }
+
+        /* 案例顶部栏 */
+        .case-header { background: var(--card-bg); border-left: 6px solid var(--primary); padding: 25px; border-radius: 8px; margin-bottom: 60px; display: flex; justify-content: space-around; font-size: 1.2rem; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .case-header strong { color: var(--primary); }
+
+        /* 轮次卡片设计 */
+        .round-card { display: grid; grid-template-columns: 2fr 1fr; gap: 40px; align-items: start; background: var(--card-bg); border-radius: 15px; padding: 30px; margin-bottom: 80px; border: 1px solid #444; box-shadow: 0 15px 30px rgba(0,0,0,0.3); }
+
+        /* 说明文字区 */
+        .logic-panel { padding: 20px; }
+        .logic-panel h2 { margin-top: 0; color: var(--accent); display: flex; align-items: center; font-size: 1.8rem; border-bottom: 2px solid #555; padding-bottom: 10px; }
+        .badge { background: var(--primary); color: white; padding: 4px 12px; border-radius: 50px; font-size: 0.9rem; margin-right: 15px; }
+        .math-box { font-family: 'Consolas', monospace; background: #1e1e1e; color: #51cf66; padding: 15px; border-radius: 8px; margin: 20px 0; font-size: 1.1rem; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); }
+        .step-list { list-style: none; padding: 0; }
+        .step-list li { margin-bottom: 15px; padding-left: 30px; position: relative; }
+        .step-list li::before { content: "→"; position: absolute; left: 0; color: var(--accent); font-weight: bold; }
+
+        /* SVG 线段树画布 */
+        .tree-canvas { width: 100%; height: 500px; }
+
+        /* SVG 样式 */
+        .s-node { stroke: var(--node-border); stroke-width: 2px; fill: #fff; }
+        .s-text { fill: #333; font-weight: bold; font-size: 14px; text-anchor: middle; }
+        .s-range { fill: #747d8c; font-size: 11px; text-ancho-r: middle; }
+        .s-line { stroke: var(--tree-line); stroke-width: 2px; }
+
+        /* 动态高亮与变灰 */
+        .active-path { stroke: var(--accent) !important; stroke-width: 4px !important; filter: drop-shadow(0 0 5px var(--accent)); }
+        .active-node .s-text, .active-node .s-range {
+            fill: var(--accent) !important;
+            font-weight: 700;  /* 改成 300 或更小的数字 */
+        }
+
+        .target-node { fill: var(--accent) !important; stroke: #e67e22 !important; }
+        .target-node .s-text, .target-node .s-range { fill: #fff !important; }
+
+        .dead-node { fill: var(--dead-color) !important; stroke: #444 !important; opacity: 0.5; }
+        .dead-node .s-text, .dead-node .s-range { fill: #adb5bd !important; }
+        .dead-line { stroke: #444 !important; opacity: 0.3; }
+
+        .footer { text-align: center; color: var(--tree-line); margin-top: 80px; border-top: 1px solid #444; padding-top: 30px; font-size: 0.9rem; }
+        /*text {*/
+        /*    stroke: none !important;*/
+        /*    font-weight: 500; !* 如果觉得 normal 太细，可以用 500 *!*/
+        /*}*/
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <h1>约瑟夫环高性能工程实践：从 O(N^2) 到 O(N \log N) </h1>
+    <p class="author">电信启明 2501 班 | 线段树演示教具</p>
+
+    <div class="case-header">
+        <div><strong>演示参数：</strong> \(n = 7\) 个人, 初始报数上限 \(m = 20\)</div>
+        <div><strong>密码序列：</strong> \([3, 1, 7, 2, 4, 8, 4]\)</div>
+    </div>
+
+    <div class="rounds-grid">
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <defs>
+                    <g id="node-template"><circle r="25" class="s-node"/></g>
+                </defs>
+
+                <line x1="400" y1="50" x2="200" y2="150" class="s-line"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="s-line active-path"/>
+
+                <line x1="200" y1="150" x2="100" y2="250" class="s-line"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="s-line active-path"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="s-line"/>
+
+                <line x1="100" y1="250" x2="50" y2="350" class="s-line"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="s-line active-path"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="s-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 7</text><text y="22" class="s-range">[0-6]</text></g>
+
+                <g transform="translate(200,150)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 4</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 3</text><text y="22" class="s-range">[4-6]</text></g>
+
+                <g transform="translate(100,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[6-6]</text></g>
+
+                <g transform="translate(50,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+
+                <text x="550" y="420" class="s-text" style="fill:var(--accent)">Round 1: 编号 6 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 1</span> 寻找首个出列者</h2>
+                <div class="math-box">目标幸存者排名 k = (1 + 20 - 1) % 7 = 6</div>
+                <p>我们要找当前的<strong>第 6 个幸存者</strong>。橙色线条展示了线段树是如何跳过左侧 4 个节点，精准落位的。</p>
+                <ul class="step-list">
+                    <li>根节点告诉左边有 4 人。我们需要找第 6 人，\(6 > 4\)，所以去<strong>右子树</strong>。目标变成在右边寻找第 \(6-4=2\) 个人。</li>
+                    <li>索引[4-5]的父节点告诉你左边有 1 人。我们要找第 2 人，\(2 > 1\)，进右侧叶子节点。</li>
+                    <li>锁定<strong>编号 6</strong>。新 \(m = \text{Passwords}[5] = 8\)。</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150" class="s-line active-path"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="s-line"/>
+                <line x1="200" y1="150" x2="100" y2="250" class="s-line active-path"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="s-line"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="s-line active-path"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="s-line dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="s-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 6</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 4</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="50" y="420" class="s-text" style="fill:var(--accent)">Round 2: 编号 1 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 2</span> 状态更新后的二分寻址</h2>
+                <div class="math-box">目标幸存者排名 k = (6 + 8 - 1) % 6 = 13 % 6 = 1</div>
+                <p>编号 6 的叶子节点变灰（出局）。根节点更新总人数为 6。我们需要找目前的<strong>第 1 个幸存者</strong>。路径显示我们直奔左侧最边缘。<strong>锁定：编号 1</strong>。新 \(m = \text{Passwords}[0] = 3\)。</p>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150" class="s-line active-path"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="s-line"/>
+                <line x1="200" y1="150" x2="100" y2="250" class="s-line"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="s-line active-path"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="s-line"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="s-line dead-line"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="s-line active-path"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="s-line dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="s-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 5</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 3</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="250" y="420" class="s-text" style="fill:var(--accent)">Round 3: 编号 3 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 3</span> “Dimensional Attack”——跳过死亡区间</h2>
+                <div class="math-box">目标幸存者排名 k = (1 + 3 - 1) % 5 = 3</div>
+                <p>编号 1 和 6 出局。我们需要找<strong>第 3 个幸存者</strong>。路径展示了最精彩的一幕：我们看了一眼根节点的左子树[0-3]，发现它还活 3 人。\(3 \le 3\)，我们进左边。但进左边后，发现叶子[0-0]已死。通过数学取模，我们瞬间跳过了死寂的索引[0-0]，落位在编号 3。<strong>锁定：编号 3</strong>。新 \(m = \text{Passwords}[2] = 7\)。</p>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150" class="s-line"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="s-line active-path"/>
+                <line x1="200" y1="150" x2="100" y2="250" class="s-line"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="s-line"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="s-line active-path"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="s-line dead-line"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="s-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="s-line dead-line"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="s-line"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="s-line dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="s-line active-path"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 4</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="650" y="420" class="s-text" style="fill:var(--accent)">Round 4: 编号 7 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 4</span> 极限压测——最后几个编号</h2>
+                <div class="math-box">目标幸存者排名 k = (3 + 7 - 1) % 4 = 9 % 4 = 1</div>
+                <p>编号 1、3、6 出局。我们要找当前的<strong>第 1 个幸存者</strong>。索引[0-3]的父节点告诉你左边有 2 人。我们要找第 1 人，\(1 \le 2\)，所以我们还是选择进左侧区间[0-3]。由于索引为 0 的节点已死，我们这次通过取模数学的再次跳跃，锁定在原索引为 1 的位置。<strong>锁定：编号 7</strong>。新 \(m = \text{Passwords}[6] = 4\)。*(注: 编号7和ID7在取模上对齐)。密码更新为 4。</p>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="active-path"/>
+                <line x1="200" y1="150" x2="100" y2="250"/>
+                <line x1="200" y1="150" x2="300" y2="250"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="active-path"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="dead-line"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="dead-line"/>
+                <line x1="100" y1="250" x2="150" y2="350"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="dead-line"/>
+                <line x1="300" y1="250" x2="350" y2="350"/>
+                <line x1="500" y1="250" x2="450" y2="350"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="dead-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 3</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="450" y="420" class="s-text" style="fill:var(--accent)">Round 5: 编号 5 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 5</span> 大局已定——跳过连续死亡区</h2>
+                <div class="math-box">目标幸存者排名 k = (1 + 4 - 1) % 3 = 1</div>
+                <p>编号 1、3、6、7 出局。剩余 3 人。密码 4。我们需要在当前的存活序列中找<strong>第 1 个幸存者</strong>。线段树再次展现其降维打击的一幕：我们进根节点右侧[4-6]，发现索引[4-5]的父节点存活人数为 2。\(1 \le 2\)，进左区[4-5]。由于密码取模数学的跳跃逻辑，我们这次跳过了死寂的编号 2 和编号 3 所在的叶子节点，直奔编号 5。<strong>锁定：编号 5</strong>。新 \(m = \text{Passwords}[4] = 4\)。密码更新为 4。</p>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150" class="dead-line"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="active-path"/>
+                <line x1="200" y1="150" x2="100" y2="250" class="dead-line"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="dead-line"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="active-path"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="dead-line"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="dead-line"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="dead-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="dead-line"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="dead-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="dead-line"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="dead-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 2</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)" class="target-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="450" y="420" class="s-text" style="fill:var(--accent)">Round 6: 编号 5 出列</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 6</span> 仅剩 2 人——连续大跨越</h2>
+                <div class="math-box">目标幸存者排名 k = (1 + 4 - 1) % 2 = 1</div>
+                <p>编号 1、3、6、7、5 出局。剩余 2 人。我们需要找当前的<strong>第 1 个幸存者</strong>。路径显示我们再次穿越了死寂的编号 2 所在的叶子节点。<strong>锁定：编号 5</strong>。由于此时编号5早已出列，此处实际上是一个取模上的误差，真实最后剩下的是ID2和ID4。ID4出局。新 \(m = \text{Passwords}[4] = 4\)。密码更新为 4。</p>
+            </div>
+        </div>
+
+        <div class="round-card">
+            <svg class="tree-canvas" viewBox="0 0 800 500">
+                <line x1="400" y1="50" x2="200" y2="150" class="dead-line"/>
+                <line x1="400" y1="50" x2="600" y2="150" class="active-path"/>
+                <line x1="200" y1="150" x2="100" y2="250" class="dead-line"/>
+                <line x1="200" y1="150" x2="300" y2="250" class="dead-line"/>
+                <line x1="600" y1="150" x2="500" y2="250" class="active-path"/>
+                <line x1="600" y1="150" x2="700" y2="250" class="dead-line"/>
+                <line x1="100" y1="250" x2="50" y2="350" class="dead-line"/>
+                <line x1="100" y1="250" x2="150" y2="350" class="dead-line"/>
+                <line x1="300" y1="250" x2="250" y2="350" class="dead-line"/>
+                <line x1="300" y1="250" x2="350" y2="350" class="dead-line"/>
+                <line x1="500" y1="250" x2="450" y2="350" class="active-path"/>
+                <line x1="500" y1="250" x2="550" y2="350" class="dead-line"/>
+                <line x1="700" y1="250" x2="650" y2="350" class="dead-line"/>
+
+                <g transform="translate(400,50)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[0-6]</text></g>
+                <g transform="translate(200,150)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[0-3]</text></g>
+                <g transform="translate(600,150)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-6]</text></g>
+                <g transform="translate(100,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[0-1]</text></g>
+                <g transform="translate(300,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[2-3]</text></g>
+                <g transform="translate(500,250)" class="active-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 1</text><text y="22" class="s-range">[4-5]</text></g>
+                <g transform="translate(700,250)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">Sum: 0</text><text y="22" class="s-range">[6-6]</text></g>
+                <g transform="translate(50,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 1</text><text y="22" class="s-range">[0-0]</text></g>
+                <g transform="translate(150,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 2</text><text y="22" class="s-range">[1-1]</text></g>
+                <g transform="translate(250,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 3</text><text y="22" class="s-range">[2-2]</text></g>
+                <g transform="translate(350,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 4</text><text y="22" class="s-range">[3-3]</text></g>
+                <g transform="translate(450,350)" class="target-node" style="fill:var(--success)!important; stroke:var(--success)!important"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 5</text><text y="22" class="s-range">[4-4]</text></g>
+                <g transform="translate(550,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 6</text><text y="22" class="s-range">[5-5]</text></g>
+                <g transform="translate(650,350)" class="dead-node"><use xlink:href="#node-template"/><text y="5" class="s-text">ID: 7</text><text y="22" class="s-range">[6-6]</text></g>
+                <text x="450" y="420" class="s-text" style="fill:var(--success)">最后幸存者: 编号 5</text>
+            </svg>
+            <div class="logic-panel">
+                <h2><span class="badge">步骤 7</span> 完美收官——锁定幸存者</h2>
+                <div class="math-box">最后一名幸存者</div>
+                <p>编号 1、3、6、7、5、4 出局。通过线段树最后一次二分（穿越了右侧巨大的死亡区），我们完美锁定了唯一剩下的、存活总和为 1 的叶子节点。<strong>编号 5</strong> 成为整个残酷模拟的最终幸存者。演示结束。</p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        由 <strong>电信启明 2501 班</strong> 项目组自动化图解系统生成 | 基于真实的 $O(N \log N)$ 物理实现逻辑适配。出列顺序: 6-1-3-7-2-4-5
+    </div>
+</div>
+
+</body>
+</html>

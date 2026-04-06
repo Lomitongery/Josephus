@@ -41,26 +41,19 @@ void solve_josephus_array(int n, int m, int passwords[], int result[]) {
         int effective_steps = (m - 1) % remaining;
 
         // 跳过effective_steps个在圈内的人
+        // 这里是关键：我们需要真正遍历并跳过inactive的人
         int skipped = 0;
         while (skipped < effective_steps) {
             current_pos = (current_pos + 1) % n;
+            // 必须检查当前是否active，如果是inactive则不算作一次skip
             if (active[current_pos]) {
-                skipped++;
+                skipped++;  // 只有active的人才算作一次跳过
             }
         }
 
         // 找到下一个在圈内的人（即要移除的人）
-        // 添加安全检查防止无限循环
-        int attempts = 0;
-        while (!active[current_pos] && attempts < n) {
+        while (!active[current_pos]) {
             current_pos = (current_pos + 1) % n;
-            attempts++;
-        }
-
-        // 应该总能找到一个活动的人，因为count < n
-        if (attempts >= n && !active[current_pos]) {
-            free(active);
-            return;
         }
 
         // 记录出圈的人
@@ -69,22 +62,15 @@ void solve_josephus_array(int n, int m, int passwords[], int result[]) {
         m = passwords[current_pos];         // 更新m值为出圈人的密码
 
         // 移动到下一个人继续计数
-        // 确保至少还有一个人在圈内才继续查找
         if (count < n) {
             current_pos = (current_pos + 1) % n;
-            attempts = 0;
-            while (!active[current_pos] && attempts < n) {
+            // 找到下一个active的人
+            while (!active[current_pos]) {
                 current_pos = (current_pos + 1) % n;
-                attempts++;
-            }
-
-            if (attempts >= n && !active[current_pos]) {
-                free(active);
-                return;
             }
         }
     }
-    
+
     // 释放内存
     free(active);
 }
